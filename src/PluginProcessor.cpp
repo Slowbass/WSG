@@ -40,19 +40,51 @@ WsgProcessor::WsgProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Sortie", juce::AudioChannelSet::stereo(), true)),
       state (*this, nullptr, "WSG", createLayout())
 {
-    for (int i = 0; i < 2; ++i)
+    controlForCc.fill (-1);
+    for (size_t i = 0; i < controlInfos.size(); ++i)
     {
-        const juce::String v = i == 0 ? "a_" : "b_";
-        auto get = [&] (const char* id) { return state.getRawParameterValue (v + id); };
-        voiceParams[i] = { get ("wacky"), get ("zany"), get ("zaniness"), get ("weird"), get ("wackiness"), get ("wackytoo"), get ("unusual") };
+        params[i] = state.getParameter (controlInfos[i].id);
+        raw[i] = state.getRawParameterValue (controlInfos[i].id);
+        fromMidi[i] = -1.0f;
+        controlForCc[(size_t) controlInfos[i].cc] = (int) i;
     }
-    coarse   = state.getRawParameterValue ("coarse");
-    fine     = state.getRawParameterValue ("fine");
-    reson    = state.getRawParameterValue ("reson");
-    power    = state.getRawParameterValue ("twilight");
-    keyboard = state.getRawParameterValue ("clavier");
-    volume   = state.getRawParameterValue ("volume");
     setLatencySamples (wsg::Engine::halfTaps);
+    startTimerHz (30);
+}
+
+// Numéros pris parmi ceux que la norme MIDI laisse libres
+const std::array<WsgProcessor::ControlInfo, WsgProcessor::numControls> WsgProcessor::controlInfos { {
+    { "a_wacky", 20 }, { "a_zany", 21 }, { "a_zaniness", 22 }, { "a_weird", 23 },
+    { "a_wackiness", 24 }, { "a_wackytoo", 25 }, { "a_unusual", 26 },
+    { "b_wacky", 102 }, { "b_zany", 103 }, { "b_zaniness", 104 }, { "b_weird", 105 },
+    { "b_wackiness", 106 }, { "b_wackytoo", 107 }, { "b_unusual", 108 },
+    { "coarse", 27 }, { "fine", 28 }, { "reson", 29 }, { "twilight", 30 }, { "clavier", 31 }, { "volume", 109 } } };
+
+int WsgProcessor::controllerFor (const juce::String& paramId)
+{
+    for (const auto& c : controlInfos)
+        if (paramId == c.id) return c.cc;
+    return -1;
+}
+
+float WsgProcessor::valueOf (int index) const
+{
+    const auto i = (size_t) index;
+    const float midi = fromMidi[i].load();
+    return midi < 0.0f ? raw[i]->load() : params[i]->convertFrom0to1 (midi);
+}
+
+void WsgProcessor::timerCallback()
+{
+    for (size_t i = 0; i < fromMidi.size(); ++i)
+    {
+        float v = fromMidi[i].load();
+        if (v < 0.0f) continue;
+        params[i]->beginChangeGesture();
+        params[i]->setValueNotifyingHost (v);
+        params[i]->endChangeGesture();
+        fromMidi[i].compare_exchange_strong (v, -1.0f);   // sauf si une valeur plus récente vient d'arriver
+    }
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout WsgProcessor::createLayout()
@@ -114,27 +146,27 @@ void WsgProcessor::readControls()
     wsg::Controls c;
     for (int i = 0; i < 2; ++i)
     {
-        const auto& p = voiceParams[i];
+        const int first = i * perVoice;
         auto& v = c.voice[i];
-        v.wackyFreq = p.wackyFreq->load() / 11.0;
-        v.zanyFreq  = p.zanyFreq->load() / 11.0;
-        v.zaniness  = p.zaniness->load() / 11.0;
-        v.weirdFreq = p.weirdFreq->load() / 11.0;
-        v.wackiness = p.wackiness->load() > 0.5f;
-        v.wackyToo  = p.wackyToo->load() > 0.5f;
-        v.unusual   = p.unusual->load() > 0.5f;
+        v.wackyFreq = valueOf (first + wacky) / 11.0;
+        v.zanyFreq  = valueOf (first + zany) / 11.0;
+        v.zaniness  = valueOf (first + zaniness) / 11.0;
+        v.weirdFreq = valueOf (first + weird) / 11.0;
+        v.wackiness = valueOf (first + wackiness) > 0.5f;
+        v.wackyToo  = valueOf (first + wackyToo) > 0.5f;
+        v.unusual   = valueOf (first + unusual) > 0.5f;
     }
-    c.coarse = coarse->load() / 11.0;
-    c.fine   = fine->load() / 11.0;
-    c.reson  = reson->load() / 11.0;
-    c.gain   = juce::Decibels::decibelsToGain ((double) volume->load());
+    c.coarse = valueOf (coarse) / 11.0;
+    c.fine   = valueOf (fine) / 11.0;
+    c.reson  = valueOf (reson) / 11.0;
+    c.gain   = juce::Decibels::decibelsToGain ((double) valueOf (volume));
     engine.setControls (c);
 }
 
 void WsgProcessor::updateKeyboard()
 {
-    const int mode = juce::roundToInt (keyboard->load());
-    const bool on = power->load() > 0.5f;
+    const int mode = juce::roundToInt (valueOf (keyboard));
+    const bool on = valueOf (power) > 0.5f;
     engine.setPower (on && (mode == free || numHeld > 0));
     engine.setPitchRatio (mode == pitch ? std::exp2 ((lastNote - 60 + bend) / 12.0) : 1.0);
 }
@@ -143,9 +175,21 @@ void WsgProcessor::handleMidi (const juce::MidiMessage& m)
 {
     auto release = [this] (int note)
     {
-        auto* end = std::remove (held.begin(), held.begin() + numHeld, note);
+        const auto end = std::remove (held.begin(), held.begin() + numHeld, note);
         numHeld = (int) (end - held.begin());
     };
+
+    if (m.isController())
+    {
+        const int index = controlForCc[(size_t) m.getControllerNumber()];
+        if (index >= 0)
+        {
+            fromMidi[(size_t) index] = (float) m.getControllerValue() / 127.0f;
+            readControls();
+            updateKeyboard();
+            return;
+        }
+    }
 
     if (m.isNoteOn())
     {

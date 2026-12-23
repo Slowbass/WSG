@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(WSG VERSION 0.1.0)
+project(WSG VERSION 0.2.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -59,9 +59,14 @@ target_link_libraries(WSG
         juce::juce_recommended_warning_flags)
 
 
-# Petit outil facultatif : image de l'interface (-DWSG_OUTILS=ON)
-option(WSG_OUTILS "Construire l'outil de capture de l'interface" OFF)
+# Outils facultatifs : image de l'interface et test des CC (-DWSG_OUTILS=ON)
+option(WSG_OUTILS "Construire les outils de capture et de test" OFF)
 if(WSG_OUTILS)
+    juce_add_console_app(test_midi)
+    target_sources(test_midi PRIVATE outils/test_midi.cpp)
+    target_compile_definitions(test_midi PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1)
+    target_link_libraries(test_midi PRIVATE WSG juce::juce_audio_utils)
+
     juce_add_console_app(capture)
     target_sources(capture PRIVATE outils/capture.cpp)
     target_link_libraries(capture PRIVATE WSG juce::juce_audio_utils)

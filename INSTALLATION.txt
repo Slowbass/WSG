@@ -15,3 +15,23 @@ ATTENTION : comme l'appareil, le WSG sonne tout seul, sans arrêt, dès qu'il es
 - L'interrupteur "Twighlight Zone" l'éteint (il est automatisable).
 - Le menu "Clavier" permet de ne le faire sonner que tant qu'une note est tenue,
   avec ou sans suivi de la hauteur (do3 de Cubase = hauteur des boutons).
+
+CONTRÔLEURS MIDI (CC)
+
+Chaque commande se dessine aussi dans l'éditeur MIDI de Cubase, dans les pistes
+de contrôleurs sous les notes. Interrupteurs : 0 à 63 = Off, 64 à 127 = On.
+
+                  Voix A   Voix B
+   Wacky Freq       20      102
+   Zany Freq        21      103
+   Zaniness         22      104
+   Weird Freq       23      105
+   Wackiness        24      106
+   Wacky Too        25      107
+   Unusual          26      108
+
+   Filtre : Coarse 27, Fine 28, Reson. 29
+   Twighlight Zone 30, Clavier 31, Volume 109
+
+Pour une même commande, utilisez soit les CC, soit la piste d'automation,
+pas les deux à la fois.

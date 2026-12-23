@@ -3,11 +3,12 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "WsgEngine.h"
 
-class WsgProcessor : public juce::AudioProcessor
+class WsgProcessor : public juce::AudioProcessor,
+                     private juce::Timer
 {
 public:
     WsgProcessor();
-    ~WsgProcessor() override = default;
+    ~WsgProcessor() override { stopTimer(); }
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
@@ -38,6 +39,9 @@ public:
     // Clavier : 0 = libre (comme l'appareil), 1 = les notes allument, 2 = elles allument et donnent la hauteur
     enum KeyboardMode { free = 0, gate = 1, pitch = 2 };
 
+    // Numéro de contrôleur MIDI (CC) d'une commande, ou -1
+    static int controllerFor (const juce::String& paramId);
+
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     void readControls();
@@ -47,9 +51,20 @@ private:
     juce::AudioProcessorValueTreeState state;
     wsg::Engine engine;
 
-    struct VoiceParams { std::atomic<float> *wackyFreq, *zanyFreq, *zaniness, *weirdFreq, *wackiness, *wackyToo, *unusual; };
-    VoiceParams voiceParams[2] {};
-    std::atomic<float> *coarse = nullptr, *fine = nullptr, *reson = nullptr, *power = nullptr, *keyboard = nullptr, *volume = nullptr;
+    // Commandes, dans cet ordre : 7 pour la voix A, 7 pour la voix B, puis le filtre et les commandes générales
+    enum Index { wacky, zany, zaniness, weird, wackiness, wackyToo, unusual, perVoice,
+                 coarse = 2 * perVoice, fine, reson, power, keyboard, volume, numControls };
+    struct ControlInfo { const char* id; int cc; };
+    static const std::array<ControlInfo, numControls> controlInfos;
+
+    // Une valeur reçue en CC agit tout de suite sur le son (fromMidi, entre 0 et 1, -1 = aucune).
+    // Le minuteur la reporte ensuite sur le paramètre, hors du fil audio, pour que l'interface et Cubase suivent.
+    void timerCallback() override;
+    float valueOf (int index) const;
+    std::array<juce::RangedAudioParameter*, numControls> params {};
+    std::array<std::atomic<float>*, numControls> raw {};
+    std::array<std::atomic<float>, numControls> fromMidi;
+    std::array<int, 128> controlForCc;
 
     // Notes tenues, de la plus ancienne à la plus récente (la dernière l'emporte)
     std::array<int, 128> held {};

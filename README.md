@@ -28,6 +28,29 @@ filtre à moins de 0,5 dB jusqu'à 5 kHz.
 - **Clavier** : Libre (comme l'appareil), Les notes allument, Notes + hauteur (do3 = hauteur des boutons).
 - **Volume** de sortie.
 
+## Numéros de contrôleurs MIDI (CC)
+
+Tous les canaux MIDI sont acceptés. Interrupteurs : 0 à 63 = Off, 64 à 127 = On.
+
+| Commande | Voix A | Voix B |
+|---|---|---|
+| Wacky Freq | 20 | 102 |
+| Zany Freq | 21 | 103 |
+| Zaniness | 22 | 104 |
+| Weird Freq | 23 | 105 |
+| Wackiness | 24 | 106 |
+| Wacky Too | 25 | 107 |
+| Unusual | 26 | 108 |
+
+| Filtre et général | CC |
+|---|---|
+| Coarse | 27 |
+| Fine | 28 |
+| Reson. | 29 |
+| Twighlight Zone | 30 |
+| Clavier | 31 |
+| Volume | 109 |
+
 ## Récupérer le plugin compilé
 
 Onglet **Actions** → dernière exécution réussie → **Artifacts** → **WSG-Windows**, puis suivre `INSTALLATION.txt`.

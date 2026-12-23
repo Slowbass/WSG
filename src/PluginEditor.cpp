@@ -137,7 +137,7 @@ public:
         keyboard.setColour (juce::ComboBox::textColourId, ink);
         keyboard.setColour (juce::ComboBox::outlineColourId, ink);
         keyboard.setColour (juce::ComboBox::arrowColourId, ink);
-        keyboard.setTooltip (utf8 ("Libre : le son est continu, comme sur l'appareil. Sinon, il ne sonne que tant qu'une note est tenue"));
+        keyboard.setTooltip (withController (utf8 ("Libre : le son est continu, comme sur l'appareil. Sinon, il ne sonne que tant qu'une note est tenue"), "clavier"));
         keyboard.setBounds (330, 556, 250, 26);
         keyboardAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (state, "clavier", keyboard);
         addAndMakeVisible (keyboard);
@@ -191,13 +191,18 @@ private:
     struct Dial  { juce::String title; juce::Point<float> centre; float radius; };
     struct Label { juce::String title; juce::Point<float> centre; };
 
+    static juce::String withController (const juce::String& tip, const juce::String& id)
+    {
+        return tip + "\nMIDI : CC " + juce::String (WsgProcessor::controllerFor (id));
+    }
+
     void addKnob (const juce::String& id, const juce::String& title, juce::Point<float> c, float r, const juce::String& tip)
     {
         auto k = std::make_unique<Knob> (r);
         sliderAttachments.push_back (std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (state, id, *k));
         if (auto* param = state.getParameter (id))
             k->setDoubleClickReturnValue (true, param->convertFrom0to1 (param->getDefaultValue()));
-        k->setTooltip (tip);
+        k->setTooltip (withController (tip, id));
         k->setPopupDisplayEnabled (true, false, &popupParent);
         k->setBounds (disc (c, r + 4.0f).getSmallestIntegerContainer());
         addAndMakeVisible (*k);
@@ -209,7 +214,7 @@ private:
     {
         auto b = std::make_unique<Lever>();
         buttonAttachments.push_back (std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, id, *b));
-        b->setTooltip (tip);
+        b->setTooltip (withController (tip, id));
         b->setBounds (disc (c, 25.0f).getSmallestIntegerContainer());
         addAndMakeVisible (*b);
         buttons.push_back (std::move (b));
