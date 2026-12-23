@@ -1,0 +1,17 @@
+WSG - Weird Sound Generator, instrument (VST3)
+==============================================
+
+INSTALLATION DANS CUBASE (Windows)
+
+1. Fermez Cubase.
+2. Copiez le dossier "WSG.vst3" (le dossier entier) dans :
+       C:\Program Files\Common Files\VST3\
+   Windows demandera une autorisation administrateur : acceptez.
+3. Ouvrez Cubase. S'il n'apparaît pas : Studio > Gestionnaire de plug-ins VST >
+   "Réanalyser tous les plug-ins".
+4. Créez une piste Instrument et choisissez "WSG" (catégorie Synth, fabricant "Ali").
+
+ATTENTION : comme l'appareil, le WSG sonne tout seul, sans arrêt, dès qu'il est chargé.
+- L'interrupteur "Twighlight Zone" l'éteint (il est automatisable).
+- Le menu "Clavier" permet de ne le faire sonner que tant qu'une note est tenue,
+  avec ou sans suivi de la hauteur (do3 de Cubase = hauteur des boutons).

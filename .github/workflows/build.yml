@@ -1,0 +1,42 @@
+name: Compilation du plugin
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    name: Windows (VST3)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Configuration
+        run: cmake -B build -A x64 -DCMAKE_BUILD_TYPE=Release
+
+      - name: Compilation
+        run: cmake --build build --config Release --parallel
+
+      - name: Test avec pluginval
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip -OutFile pluginval.zip
+          Expand-Archive pluginval.zip -DestinationPath pluginval
+          # pluginval renvoie parfois un code de sortie non nul sous Windows même quand tout passe :
+          # on juge donc sur le journal (SUCCESS, et aucun test en échec).
+          $log = (& ./pluginval/pluginval.exe --strictness-level 7 --validate-in-process --validate "build/WSG_artefacts/Release/VST3/WSG.vst3" 2>&1 | Out-String)
+          Write-Output $log
+          if ($log -notmatch "SUCCESS" -or $log -match "FAILED|!!! Test") { Write-Error "pluginval : échec"; exit 1 }
+          exit 0
+
+      - name: Préparation du paquet
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item -Recurse "build/WSG_artefacts/Release/VST3/WSG.vst3" dist/
+          Copy-Item "INSTALLATION.txt" dist/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: WSG-Windows
+          path: dist/
